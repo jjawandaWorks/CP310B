@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CP310B: Objects vs Surroundings Recognition</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header><h1>CP310B: Objects vs Surroundings Recognition</h1>
+        <p>TorchVision Faster R-CNN MobileNetV3-Large 320 FPN</p>
+    </header>
+
+    <section id="research-question">
+        <h2>Research Question</h2>
+        <p>This study examines whether Faster R-CNN detectors recognize target objects or their backgrounds using three image conditions: (1) <i>clean</i> images preserve original pixels, (2) <i>objects-only</i> images retain only annotated object pixels while masking background to the median RGB color [0.485, 0.456, 0.406], and (3) <i>background-only</i> images replace all object pixels with the fixed RGB fill. We compare AP@[.50:.95], AP50, and AP75 across matched COCO validation IDs to measure sensitivity to background versus object structure.</p>
+    </section>
+
+    <section id="results">
+        <h2>Results</h2>
+        <table border="1" cellpadding="8">
+            <tr><th>Run Type</th><th>Image Count</th><th>AP @.50:.95</th><th>AP50</th><th>AP75</th><th>Δ from Clean</th></tr>
+            {% for run, data in sorted(metrics.items()): 
+                if run != 'handoff-baseline':
+            %}
+            <tr><td>{{ run|replace('_', ' ') }}</td>
+                <td>{{ data.image_ids | length }}</td>
+                {% set ap = data.conditions.clean.ap | float(2) 
+                %}<td>{{ data.conditions.clean.ap | float(2) }}</td>
+                <td>{{ data.conditions.clean.ap50 | float(2) }}</td>
+                <td>{{ data.conditions.clean.ap75 | float(2) }}</td>
+                {% set delta = data.ap_drop_from_clean.objects_only 
+                %}<td class="delta">{{ (delta * 100 | round(3))|string }}</td></tr>
+            {% else: %}
+            <tr><td colspan="6">No pilot runs yet</td></tr>
+            {% endfor %}
+            
+            <hr>
+            <table border="1" cellpadding="8">
+                <tr><th>Condition</th><th>AP @.50:.95</th><th>AP50</th><th>AP75</th></tr>
+                {% for condition, metrics in list(data.conditions).items(): 
+                    if condition == 'clean':
+                %}
+                <tr><td>clean</td><td>{{ metrics.ap | float(2) }}</td>
+                    <td>{{ metrics.ap50 | float(2) }}</td><td>{{ metrics.ap75 | float(2) }}</td></tr>
+                {% else: %}
+                <tr><td>{{ condition|replace('_', ' ') }}</td><td>{{ 
+                metrics.ap | float(2) }}</td><td>{{ metrics.ap50 | float(2) }}</td>
+                    <td>{{ metrics.ap75 | float(2) }}</td></tr>
+                {% endfor %}
+            </table>
+        </table>
+        
+        <hr>
+        <h3>Handoff Baseline</h3>
+        {% set baseline = metrics.get('handoff-baseline') 
+        %}
+        {% if baseline: %}
+        <table border="1" cellpadding="4">
+            <tr><th>Condition</th><th>AP @.50:.95</th><th>AP50</th><th>AP75</th></tr>
+            <tr><td>clean</td><td>{{ baseline.conditions.clean.ap | float(2) }}</td>
+                <td>{{ baseline.conditions.clean.ap50 | float(2) }}</td><td>{{ 
+                baseline.conditions.clean.ap75 | float(2) }}</td></tr>
+            <tr><td>objects_only</td><td>{{ baseline.conditions.objects_only.ap 
+                | float(2) }}</td><td>{{ baseline.conditions.objects_only.ap50 | 
+                float(2) }}</td><td>{{ baseline.conditions.objects_only.ap75 | 
+                float(2) }}</td></tr>
+            <tr><td>background_only</td><td>{{ baseline.conditions.background_only.ap 
+                | float(2) }}</td><td>{{ baseline.conditions.background_only.ap50 
+                | float(2) }}</td><td>{{ baseline.conditions.background_only.ap75 
+                | float(2) }}</td></tr>
+        </table>
+        <p style="margin-top:5px;">Δ clean→objects_only: {{ -baseline.ap_drop_from_clean.objects_only|float(3)*100|round }} AP points</p>
+        {% else: %}
+        <p>No baseline run available</p>
+        {% endif %}
+    </section>
+
+    <section id="examples">
+        <h2>Example Views</h2>
+        <table border="1" cellpadding="8">
+            <tr><th>Image ID</th><th>Clean</th><th>Objects-only</th><th>Background-only</th></tr>
+            {% for img_id in metrics['handoff-baseline'].image_ids[:3]: 
+                %}
+            <tr><td>{{ img_id }}</td><td><img src="/images/{{ img_id }}/clean" alt="{{ img_id }} clean" width="200"></td><td><img src="/images/{{ img_id }}/objects_only" alt="{{ img_id }} objects-only" width="200"></td><td><img src="/images/{{ img_id }}/background_only" alt="{{ img_id }} background-only" width="200"></td></tr>
+            {% else: %}
+            <tr><td>No examples yet</td><td colspan="3">Running pilots...</td></tr>
+            {% endfor %}
+        </table>
+    </section>
+
+    <section id="methods">
+        <h2>Methods &amp; Limitations</h2>
+        <p><strong>Model:</strong> TorchVision Faster R-CNN with MobileNetV3-Large 320 FPN backbone, trained on COCO_V1 pretrained weights. Detection head outputs [y,x,h,w] boxes for 91 classes including COCO's 80 + background.</p>
+        <p><strong>Dataset:</strong> COCO train2017 validation split (IDs shared across runs). Mean annotation mask fraction: ~31%.</p>
+        <p><strong>Masking:</strong> Background-only replaces object pixels with [0.485, 0.456, 0.406] (ImageNet RGB mean). Objects-only retains annotated pixel mask from instance segmentation annotations.</p>
+        <p><strong>Caveats:</strong> Mask edges may affect boundary detection. Original annotations unchanged for background-only evaluation. Score is object-detection AP against original boxes, not scene classification probability.</p>
+        <ul><li><a href="https://cocodataset.org/#intro">COCO</a></li><li><a href="https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_mobilenet_v3_large_320_fpn.html">TorchVision Faster R-CNN Docs</a></li></ul>
+    </section>
+
+    <footer>Results computed automatically from metric JSON files. Generated 2026-12-01.</footer>
+</body>
+</html>

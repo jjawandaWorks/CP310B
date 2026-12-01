@@ -1,3 +1,5 @@
+> **Current workflow:** Start with [Training and Flask demo handoff](TRAINING_HANDOFF.md). The architecture and metric examples below are from the original research proposal.
+
 # Neural Networks: Objects vs Surroundings Recognition
 ## Research Project - Development Skeleton
 
@@ -160,3 +162,15 @@ MIT License - Research Use Only
 Author: Jjawanda  
 Date: 2026-11-30
 
+
+## Launch the Flask showcase
+
+From the repository root, using the project virtual environment:
+
+```bash
+.venv/bin/python -m pip install -r demo/requirements.txt
+.venv/bin/python code/generate_demo_images.py
+.venv/bin/python -m flask --app demo/app run --host 127.0.0.1 --port 5000
+```
+
+Open [the local demo](http://127.0.0.1:5000/). The exporter needs the extracted COCO validation images and project training dependencies. The web app reads saved metrics and PNGs.

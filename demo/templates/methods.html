@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>CP310B Methods &amp; Limitations</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body style="max-width: 940px; margin: 20px auto; background: #f5f5f5;">
+<h1>CP310B: Objects vs Surroundings Recognition</h1>
+
+<section><strong>Model Architecture:</strong> Faster R-CNN with MobileNetV3-Large 320 FPN backbone from TorchVision. Initialized with COCO_V1 pretrained weights loaded from data/torch/hub/checkpoints/. Predictions contain corner coordinates, COCO category IDs, and confidence scores.</strong></section>
+
+<section><strong>Dataset:</strong> COCO train2017 supplies training images and val2017 supplies labeled evaluation images. The three pilots share 100 validation images. The handoff and reload checks each use eight images.</strong></section>
+
+<section><strong>Masking Approach:</strong><ul><li><i>Clean:</i> Original image preserved</li><li><i>Objects-only:</i> Retains annotated object pixels only; background replaced with ImageNet RGB mean [0.485, 0.456, 0.406]</li><li><i>Background-only:</i> Replaces all object pixels with [0.485, 0.456, 0.406]; retains original background structure</li></ul>
+<strong>Caveats:</strong> Mask edges may affect boundary detector sensitivity. Original bounding box annotations unchanged in all views. Score measures object-detection AP against original boxes, not scene classification probability.</strong></section>
+
+<section><strong>Training Parameters:</strong> SGD optimizer with lr=0.001, momentum=0.9, weight_decay=0.0005. The two fine-tuning pilots used batch size 2 for one epoch on 512 sampled training images, with seed 42.</strong></section>
+
+<section><strong>Citation:</strong>
+<p><a href="https://cocodataset.org/#intro">COCO Dataset</a> | <a href="https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_mobilenet_v3_large_320_fpn.html">TorchVision Docs</a></p>
+</section>
+
+<footer>Results computed automatically from metric JSON files. Generated 2026-12-01.</footer>
+</body>
+</html>

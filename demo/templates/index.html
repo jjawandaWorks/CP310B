@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CP310B | Objects and surroundings</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Does the detector use objects or their surroundings?</h1>
+  <p>We tested Faster R-CNN on the same COCO validation images with original pixels, annotated object pixels only, and surrounding pixels only.</p>
+  <h2>Detection results</h2>
+  <p>AP is shown on a 0–100 scale. AP drop is original AP minus the AP for that view. A negative drop means the score increased.</p>
+  <p>{% if matched %}The three pilots share the same validation image IDs.{% else %}A matched pilot comparison is unavailable.{% endif %} The eight-image handoff baseline is a smoke test.</p>
+  {% macro points(value) %}{% if value is number %}{{ "%.2f"|format(value * 100) }}{% else %}Unavailable{% endif %}{% endmacro %}
+  <div style="overflow-x: auto">
+  <table>
+    <thead><tr><th>Run</th><th>View</th><th>Images</th><th>AP</th><th>AP50</th><th>AP75</th><th>AP drop</th></tr></thead>
+    <tbody>
+    {% for run, data in results.items() %}
+      {% if data.status is defined %}
+        <tr><th scope="row">{{ run }}</th><td colspan="6">{{ data.status }}</td></tr>
+      {% else %}
+        {% for key, label in views.items() %}
+          {% set score = data.conditions.get(key, {}) %}
+          <tr><th scope="row">{{ run }}</th><td>{{ label }}</td><td>{{ data.image_ids|length }}</td>
+          <td>{{ points(score.ap) }}</td><td>{{ points(score.ap50) }}</td><td>{{ points(score.ap75) }}</td>
+          <td>{{ points(0 if key == 'clean' else data.get('ap_drop_from_clean', {}).get(key)) }}</td></tr>
+        {% endfor %}
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <h2>Example views</h2>
+  {% for id in examples %}
+    <h3>COCO image {{ id }}</h3>
+    <div style="display: flex; flex-wrap: wrap; gap: 1rem">
+    {% for key, label in views.items() %}
+      <figure style="margin: 0">
+        <img width="200" style="max-width: 100%; height: auto"
+             src="{{ url_for('static', filename='generated/' ~ id ~ '_' ~ key ~ '.png') }}"
+             alt="{{ label }} view of COCO image {{ id }}">
+        <figcaption>{{ label }}</figcaption>
+      </figure>
+    {% endfor %}
+    </div>
+  {% else %}<p>Run the image exporter to generate examples.</p>{% endfor %}
+  <h2>How to interpret the results</h2>
+  <p>A larger AP drop in the background-only view indicates greater sensitivity to removing object pixels in this test. Mask boundaries and unannotated objects can affect scores. All views are scored against the original object annotations.</p>
+  <p><a href="{{ url_for('about') }}">Methods and limitations</a></p>
+</main>
+</body>
+</html>

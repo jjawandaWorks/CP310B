@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>CP310B Methods &amp; Limitations</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body style="max-width: 940px; margin: 20px auto; background: #f5f5f5;">
+<h1>CP310B: Objects vs Surroundings Recognition</h1>
+
+<section><strong>Model Architecture:</strong> Faster R-CNN with MobileNetV3-Large 320 FPN backbone from TorchVision. Initialized with COCO_V1 pretrained weights loaded from data/torch/hub/checkpoints/. Detection head outputs [y,x,h,w] regression for 91 categories (COCO's 80 + background).</strong></section>
+
+<section><strong>Dataset:</strong> COCO train2017 validation split. Matched image IDs used across all runs to ensure fair comparison. Annotation mask fraction: mean ~31% of pixels marked as objects.</strong></section>
+
+<section><strong>Masking Approach:</strong><ul><li><i>Clean:</i> Original image preserved</li><li><i>Objects-only:</i> Retains annotated object pixels only; background replaced with ImageNet RGB mean [0.485, 0.456, 0.406]</li><li><i>Background-only:</i> Replaces all object pixels with [0.485, 0.456, 0.406]; retains original background structure</li></ul>
+<strong>Caveats:</strong> Mask edges may affect boundary detector sensitivity. Original bounding box annotations unchanged in all views. Score measures object-detection AP against original boxes, not scene classification probability.</strong></section>
+
+<section><strong>Training Parameters:</strong> SGD optimizer with lr=0.001, momentum=0.9, weight_decay=0.0005. Batch size 2, epochs 1-5 (pilot), max iterations per run. Seed fixed at 42 for reproducibility.</strong></section>
+
+<section><strong>Citation:</strong>
+<p><a href="https://cocodataset.org/#intro">COCO Dataset</a> | <a href="https://pytorch.org/vision/stable/models/generated/torchvision.models.detection.fasterrcnn_mobilenet_v3_large_320_fpn.html">TorchVision Docs</a></p>
+</section>
+
+<footer>Results computed automatically from metric JSON files. Generated 2026-12-01.</footer>
+</body>
+</html>
