@@ -1,110 +1,113 @@
-"""
-Hybrid Neural Network Training Script - Research Project
-
-Do Neural Networks Recognize Objects or their Surroundings?
-=========================================================
-Author: Jjawanda
-Date: 2026-11-30
-License: MIT
-"""
+"""Train and evaluate a detector under paired COCO masking interventions."""
+import argparse
+import json
+import math
+import random
+from pathlib import Path
 
 import torch
-import torch.nn as nn
-from pathlib import Path
-from typing import Dict, List
+from torch.utils.data import DataLoader
+from torchvision.models.detection import (
+    FasterRCNN_MobileNet_V3_Large_320_FPN_Weights,
+    fasterrcnn_mobilenet_v3_large_320_fpn,
+)
 
-print("Neural Networks: Objects vs Surroundings Recognition")
-print("=" * 50)
-
-# Hyperparameters
-HYPERPARAMS = {
-    'batch_size': 8,
-    'lr': 1e-3,
-    'num_epochs': 100,
-    'lambda_detect': 0.7,   # Weight for object detection
-    'lambda_context': 0.3   # Weight for contextual understanding
-}
-
-class HybridModel(nn.Module):
-    """
-    Hybrid neural network combining object detection and context awareness.
-    
-    This architecture addresses the core research question: 
-    Do neural networks prioritize OBJECTS or SURROUNDINGS?
-    """
-    
-    def __init__(self, num_classes=80):
-        super(HybridModel, self).__init__()
-        
-        # Object-focused backbone (CNN)
-        self.obj_backbone = nn.Sequential(
-            nn.Conv2d(3, 64, 7, stride=2, padding=3),
-            nn.ReLU(),
-            nn.Conv2d(64, 128, 3, stride=2, padding=1),
-            nn.BatchNorm2d(128),
-            nn.ReLU(),
-            nn.Conv2d(128, 256, 3, stride=2, padding=1),
-            nn.ReLU()
-        )
-        
-        # Context-aware transformer encoder
-        self.ctx_attention = nn.Linear(512, 256)
-        
-        # Detection head (object-focused output)
-        self.detection_head = nn.Sequential(
-            nn.Conv2d(256, 512, 3, padding=1),
-            nn.ReLU(),
-            nn.Conv2d(512, 4, 1),  # [y, x, h, w]
-        )
-        
-        # Context head (surroundings-aware output)
-        self.context_head = nn.Sequential(
-            nn.AdaptiveAvgPool2d((1, 1)),
-            nn.Flatten(),
-            nn.Linear(256, 256),
-        )
-    
-    def forward(self, x):
-        """Forward pass returning both object and context outputs."""
-        features = self.obj_backbone(x)
-        ctx_features = self.context_head(features)
-        
-        return {
-            'detection': features,
-            'context': ctx_features
-        }
+from coco_experiment import CocoImages, evaluate, views
 
 
-print(f"Training Configuration:")
-print(f"  Detection weight: {HYPERPARAMS['lambda_detect']}")
-print(f"  Context weight: {HYPERPARAMS['lambda_context']}")
-print(f"  Batch size: {HYPERPARAMS['batch_size']}")
-print(f"  Learning rate: {HYPERPARAMS['lr']}")
+WEIGHTS = FasterRCNN_MobileNet_V3_Large_320_FPN_Weights.COCO_V1
 
-# Training loop simulation
-def simulate_training():
-    """Simulate training process for research demonstration."""
-    
-    print("\nTraining Hybrid Model...")
-    print("-" * 30)
-    
-    best_mAP = 0.0
-    
-    for epoch in range(HYPERPARAMS['num_epochs']):
-        # Simulated loss
-        sim_loss = (HYPERPARAMS['lambda_detect'] * 0.5 + 
-                    HYPERPARAMS['lambda_context'] * 0.2) / 2
-        
-        if epoch % 10 == 0:
-            print(f"Epoch {epoch+1}/{HYPERPARAMS['num_epochs']} - Loss: {sim_loss:.4f}")
-            
-        best_mAP = max(best_mAP, sim_loss)
-    
-    return best_mAP
 
-# Execute training
-best_score = simulate_training()
+def build_model(initialization):
+    # Pretrained and scratch runs must share the same normalization architecture.
+    model = fasterrcnn_mobilenet_v3_large_320_fpn(
+        weights=None,
+        weights_backbone=None,
+        num_classes=91,
+    )
+    if initialization == "pretrained":
+        model.load_state_dict(WEIGHTS.get_state_dict(progress=True, check_hash=True))
+    return model
 
-print("\n" + "=" * 50)
-print(f"Training Complete - Best Performance: {best_score:.4f}")
-print("=" * 50)
+
+def collate(samples):
+    return tuple(zip(*samples))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["check", "evaluate", "train"])
+    parser.add_argument("--data", type=Path, default=Path("data/coco"))
+    parser.add_argument("--out", type=Path, default=Path("runs/baseline"))
+    parser.add_argument("--init", choices=["pretrained", "scratch"], default="pretrained")
+    parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--epochs", type=int, default=5)
+    parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--workers", type=int, default=0)
+    parser.add_argument("--train-limit", type=int)
+    parser.add_argument("--val-limit", type=int)
+    parser.add_argument("--context-drop", type=float, default=0)
+    parser.add_argument("--lr", type=float, default=0.001)
+    args = parser.parse_args()
+    if (not 0 <= args.context_drop <= 1 or min(args.batch_size, args.epochs) < 1
+            or args.workers < 0 or not math.isfinite(args.lr) or args.lr <= 0
+            or any(n is not None and n < 1 for n in [args.train_limit, args.val_limit])):
+        parser.error("Use positive limits, epochs, batch size and LR, and a context-drop rate in [0,1].")
+    if args.checkpoint and args.action != "evaluate":
+        parser.error("--checkpoint is only supported for evaluation.")
+    torch.manual_seed(args.seed)
+    rng = random.Random(args.seed)
+    device = ("cuda" if torch.cuda.is_available() else "cpu") if args.device == "auto" else args.device
+    val = CocoImages(args.data, "val2017", args.val_limit, args.seed, masks=True)
+    if args.action == "check":
+        for index in range(len(val)):
+            image, _, mask, _ = val[index]
+            views(image, mask)
+        print(f"Decoded and masked {len(val)} validation images.")
+        return
+
+    initialization = args.init
+    if args.checkpoint:
+        checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+        initialization = checkpoint["initialization"]
+    model = build_model("scratch" if args.checkpoint else initialization).to(device)
+    if args.checkpoint:
+        model.load_state_dict(checkpoint["model"])
+    args.out.mkdir(parents=True, exist_ok=False)
+    (args.out / "config.json").write_text(json.dumps(vars(args), default=str, indent=2))
+    if args.action == "train":
+        train = CocoImages(args.data, "train2017", args.train_limit, args.seed,
+                           masks=args.context_drop > 0)
+        loader = DataLoader(train, batch_size=args.batch_size, shuffle=True,
+                            num_workers=args.workers, collate_fn=collate)
+        optimizer = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9,
+                                    weight_decay=0.0005)
+        for epoch in range(1, args.epochs + 1):
+            model.train()
+            total = 0.0
+            for step, (images, targets, masks, _) in enumerate(loader, 1):
+                images = [views(im, mask)["objects_only"] if rng.random() < args.context_drop
+                          else im for im, mask in zip(images, masks)]
+                optimizer.zero_grad()
+                losses = model([image.to(device) for image in images],
+                               [{k: v.to(device) for k, v in target.items()} for target in targets])
+                loss = sum(losses.values())
+                if not torch.isfinite(loss):
+                    raise RuntimeError(f"Nonfinite loss at epoch {epoch}, step {step}: {losses}")
+                loss.backward()
+                optimizer.step()
+                total += loss.item()
+                if step % 100 == 0:
+                    print(f"Epoch {epoch} step {step}/{len(loader)} loss={loss.item():.4f}", flush=True)
+            print(f"Epoch {epoch} mean training loss={total / len(loader):.4f}", flush=True)
+            torch.save({"model": model.state_dict(), "initialization": initialization, "epoch": epoch},
+                       args.out / f"epoch-{epoch:03}.pt")
+    report = evaluate(model, val, device)
+    (args.out / "metrics.json").write_text(json.dumps(report, indent=2, allow_nan=False))
+    print(f"Wrote {args.out / 'metrics.json'}")
+
+
+if __name__ == "__main__":
+    main()
