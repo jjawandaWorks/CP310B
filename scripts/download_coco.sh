@@ -18,8 +18,8 @@ archive() {
     fi
     unzip -oq "$path" -d "$root"
 }
-archive https://images.cocodataset.org/annotations/annotations_trainval2017.zip
-archive https://images.cocodataset.org/zips/val2017.zip
+archive https://s3.amazonaws.com/images.cocodataset.org/annotations/annotations_trainval2017.zip
+archive https://s3.amazonaws.com/images.cocodataset.org/zips/val2017.zip
 if [[ "$mode" == train ]]; then
-    archive https://images.cocodataset.org/zips/train2017.zip
+    archive https://s3.amazonaws.com/images.cocodataset.org/zips/train2017.zip
 fi
