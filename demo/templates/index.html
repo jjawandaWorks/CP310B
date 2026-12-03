@@ -9,6 +9,7 @@
 <body>
 <main>
   <h1>Does the detector use objects or their surroundings?</h1>
+  <p><a href="{{ url_for('live') }}">Try live object detection</a></p>
   <p>We tested Faster R-CNN on the same COCO validation images with original pixels, annotated object pixels only, and surrounding pixels only.</p>
   <h2>Detection results</h2>
   <p>AP is shown on a 0–100 scale. AP drop is original AP minus the AP for that view. A negative drop means the score increased.</p>

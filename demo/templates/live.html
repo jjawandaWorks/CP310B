@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live object detection | CP310B</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='live.css') }}">
+</head>
+<body>
+<main>
+  <a class="back" href="{{ url_for('index') }}">← Experiment results</a>
+  <h1>Live object detection</h1>
+  <p>Compare how COCO-pretrained Faster R-CNN detects objects when you hide the background or the annotated objects.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if image_id is not none %}
+    <form method="post" class="controls">
+      <input type="hidden" name="image_id" value="{{ image_id }}">
+      <button type="submit">Run all three views</button>
+      <a class="shuffle" href="{{ url_for('live', previous=image_id) }}">New random image</a>
+      <span id="progress" role="status"></span>
+    </form>
+    <p>COCO validation image {{ image_id }}{% if elapsed is defined and elapsed is not none %} · {{ "%.2f"|format(elapsed) }} s for all three views · Up to {{ limit }} detections per view at {{ "%.0f"|format(threshold * 100) }}% confidence or higher{% endif %}</p>
+    <div class="output">
+      {% for card in cards %}
+        <section class="view" aria-labelledby="{{ card.name }}">
+          <h2 id="{{ card.name }}">{{ card.label }}</h2>
+          <div class="photo">
+            <img src="{{ card.image }}" alt="{{ card.label }} view of COCO image {{ image_id }}">
+            {% for detection in card.detections|default([]) %}
+              <span class="box" aria-hidden="true" style="left:{{ detection.left }}%;top:{{ detection.top }}%;width:{{ detection.width }}%;height:{{ detection.height }}%">
+                <b>{{ loop.index }}</b>
+              </span>
+            {% endfor %}
+          </div>
+          {% if card.detections is defined %}
+            <p>{{ card.detections|length }} shown{% if not card.detections %} · No detections met the threshold{% endif %}</p>
+            {% if card.detections %}
+            <ol>
+              {% for detection in card.detections %}
+                <li>{{ detection.label }} <strong>{{ "%.1f"|format(detection.confidence * 100) }}%</strong></li>
+              {% endfor %}
+            </ol>
+            {% endif %}
+          {% endif %}
+        </section>
+      {% endfor %}
+    </div>
+  {% endif %}
+</main>
+{% if image_id is not none %}
+<script>
+  document.querySelector('form').addEventListener('submit', (event) => {
+    event.currentTarget.querySelector('button').disabled = true;
+    document.getElementById('progress').textContent = 'Running all three views…';
+  });
+</script>
+{% endif %}
+</body>
+</html>
